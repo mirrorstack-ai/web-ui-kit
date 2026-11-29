@@ -7,6 +7,19 @@ Notable API additions and breaking changes. For the full commit log, see
 
 ### Added
 
+- **`VideoPlayer`** (`ui/media/video-player`) — the kit's video player, fed by DATA the way a
+  video-core playback attempt supplies it: `src` (the attempt's absolute URL), `expiresAt` (past it
+  the player stops with the expired message and calls `onExpired`), `sections` (chapter markers on
+  the seek bar + current chapter), `captions` (WebVTT tracks), `poster`, `title`. Controls
+  (play/pause/replay, seek, volume, speed, quality when hls.js reports renditions, captions,
+  fullscreen of the whole stage), hotkeys (Space/k, ←/→ 5 s, j/l 10 s, ↑/↓ volume, 0–9, Home/End,
+  m, f, c, < >), focusable labelled region, buffering and error-with-retry states, every string a
+  `labels` override. hls.js is the host's: pass `loadHls`, the kit ships no media stack. The
+  host-declared inline **ad slot**: set `ad={{ src, skipAfterSec?, clickThroughHref? }}` and the ad
+  plays over the stage (main video paused, hotkeys off, Skip after `skipAfterSec`, click-through
+  only for `https:` or same-origin), then `onAdEnd("ended" | "skipped" | "failed")`; ad-core
+  extends this component. Exports: `VideoPlayer`, `DEFAULT_VIDEO_PLAYER_LABELS` and the
+  `VideoPlayer*` types.
 - **Plan card names what a step acts on** — new optional `targets` on a plan step
   (`AgentPlanStep` on the wire, `AgentSidebarPlanStep` on the card; new type
   `AgentPlanTarget` = `{ type: "app" | "module"; id?; name?; ref?; unavailable? }`).

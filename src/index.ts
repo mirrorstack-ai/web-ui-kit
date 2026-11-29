@@ -389,6 +389,18 @@ export {
   type ImageCarouselProps,
   type CarouselImage,
 } from "./components/ui/media/image-carousel/ImageCarousel";
+export {
+  VideoPlayer,
+  DEFAULT_VIDEO_PLAYER_LABELS,
+  type VideoPlayerProps,
+  type VideoPlayerLabels,
+  type VideoPlayerSection,
+  type VideoPlayerCaption,
+  type VideoPlayerAd,
+  type VideoPlayerAdOutcome,
+  type VideoPlayerHls,
+  type VideoPlayerHlsConstructor,
+} from "./components/ui/media/video-player/VideoPlayer";
 
 // --- ui/navigation ---
 export {
