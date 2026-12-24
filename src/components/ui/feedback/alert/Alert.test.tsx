@@ -204,6 +204,21 @@ describe("Alert", () => {
     const text = screen.getByText("Hidden icon");
     // Without an icon there's nothing to offset, so the content container
     // must drop its ml-3 — otherwise the alert sits with phantom left padding.
-    expect(text.parentElement).not.toHaveClass("ml-3");
+    expect(text.parentElement?.parentElement).not.toHaveClass("ml-3");
+  });
+});
+
+describe("Alert on a narrow screen", () => {
+  it("stacks the action under the text, with dismiss left on the first line", () => {
+    render(
+      <Alert variant="warning" title="Payment overdue" action={<button>Pay now</button>} onDismiss={() => {}}>
+        Your card was declined.
+      </Alert>,
+    );
+    const column = screen.getByText("Pay now").parentElement!.parentElement!;
+    // jsdom has no layout: the classes are what stack it below `sm`.
+    expect(column).toHaveClass("flex-col", "sm:flex-row");
+    expect(column).toContainElement(screen.getByText("Your card was declined."));
+    expect(column).not.toContainElement(screen.getByRole("button", { name: "Dismiss" }));
   });
 });
