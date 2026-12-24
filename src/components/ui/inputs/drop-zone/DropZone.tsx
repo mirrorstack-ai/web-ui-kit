@@ -11,9 +11,18 @@ export const meta: ComponentMeta = {
     "A drag-and-drop file upload zone that accepts files via drop or click-to-browse.",
 };
 
+export interface DropZoneRejection {
+  file: File;
+  /** "type": does not match `accept`. "size": larger than `maxSize`. */
+  reason: "type" | "size";
+}
+
 export interface DropZoneProps {
   /** Called with accepted files after drop or browse */
   onFiles: (files: File[]) => void;
+  /** Called with every file the zone refused, and why. Show it to the user:
+   *  the zone itself renders no message. */
+  onReject?: (rejections: DropZoneRejection[]) => void;
   /** MIME types to accept, e.g. "image/*" */
   accept?: string;
   /** Allow multiple files (default true) */
@@ -45,34 +54,19 @@ function matchesMime(file: File, accept: string): boolean {
   });
 }
 
-function filterFiles(
-  files: File[],
+function rejectionReason(
+  file: File,
   accept?: string,
   maxSize?: number,
-): File[] {
-  return files.filter((file) => {
-    if (accept && !matchesMime(file, accept)) {
-      if (isDev) {
-        console.warn(
-          `[DropZone] Rejected "${file.name}": type "${file.type}" does not match "${accept}"`,
-        );
-      }
-      return false;
-    }
-    if (maxSize != null && file.size > maxSize) {
-      if (isDev) {
-        console.warn(
-          `[DropZone] Rejected "${file.name}": size ${file.size} exceeds max ${maxSize}`,
-        );
-      }
-      return false;
-    }
-    return true;
-  });
+): DropZoneRejection["reason"] | null {
+  if (accept && !matchesMime(file, accept)) return "type";
+  if (maxSize != null && file.size > maxSize) return "size";
+  return null;
 }
 
 export function DropZone({
   onFiles,
+  onReject,
   accept,
   multiple = true,
   maxSize,
@@ -91,16 +85,28 @@ export function DropZone({
     (fileList: FileList | null) => {
       if (!fileList || fileList.length === 0) return;
       const files = Array.from(fileList);
-      const accepted = filterFiles(
-        multiple ? files : [files[0]],
-        accept,
-        maxSize,
-      );
+      const accepted: File[] = [];
+      const rejected: DropZoneRejection[] = [];
+      for (const file of multiple ? files : [files[0]]) {
+        const reason = rejectionReason(file, accept, maxSize);
+        if (reason) rejected.push({ file, reason });
+        else accepted.push(file);
+      }
+      // Refusals first, so a host that clears its error in `onFiles` cannot
+      // wipe a message for the other files of the same drop.
+      if (rejected.length > 0) {
+        if (onReject) onReject(rejected);
+        else if (isDev) {
+          console.warn(
+            `[DropZone] Refused ${rejected.map((r) => `"${r.file.name}" (${r.reason})`).join(", ")} and no onReject is set, so the user sees nothing.`,
+          );
+        }
+      }
       if (accepted.length > 0) {
         onFiles(accepted);
       }
     },
-    [onFiles, accept, multiple, maxSize],
+    [onFiles, onReject, accept, multiple, maxSize],
   );
 
   const handleDragEnter = useCallback(
