@@ -12,6 +12,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # npmjs trusted publishing: the run proves who it is, no stored npm key.
+      id-token: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -23,6 +25,21 @@ jobs:
         with:
           node-version: 24
           registry-url: https://npm.pkg.github.com
+
+      # Ask npmjs BEFORE anything is tagged or published, so a refusal leaves
+      # nothing half released and the run can simply be re-run. This is the same
+      # exchange `npm publish` makes itself (npm's lib/utils/oidc.js); the token
+      # it returns is thrown away. Only web-ui-kit goes to npmjs.
+      - name: Check that npmjs accepts this workflow
+        run: |
+          id_token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -er .value)
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $id_token" \
+            "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@mirrorstack-ai%2fweb-ui-kit")
+          if [[ "$code" != 2* ]]; then
+            echo "::error::npmjs refused this workflow (HTTP $code). On npmjs.com, package @mirrorstack-ai/web-ui-kit, Settings, Trusted Publisher: GitHub Actions, mirrorstack-ai / web-ui-kit, workflow release.yml, allowed action npm publish. Nothing was tagged or published; re-run this job afterwards."
+            exit 1
+          fi
 
       - run: pnpm install --frozen-lockfile
 
@@ -90,23 +107,12 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check for the npmjs token
-        id: npmjs
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: echo "enabled=$([ -n "$NPM_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
       # Public mirror so anyone can install without a GitHub token. Internal
       # consumers keep resolving the scope from GitHub Packages (above).
+      # No auth line: npm exchanges the run's identity for a one-off token.
+      # module-preview is not on public npm and is not sent there.
       - name: Publish to npmjs
-        if: steps.npmjs.outputs.enabled == 'true'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          printf '%s\n' '@mirrorstack-ai:registry=https://registry.npmjs.org/' '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > .npmrc
+          echo '@mirrorstack-ai:registry=https://registry.npmjs.org/' > .npmrc
           npm pkg set publishConfig.registry=https://registry.npmjs.org/ publishConfig.access=public
           pnpm publish --no-git-checks
-          # The .npmrc above is repository-root and applies to the workspace,
-          # so only the package's own publishConfig has to be redirected.
-          npm pkg set --prefix packages/module-preview publishConfig.registry=https://registry.npmjs.org/ publishConfig.access=public
-          (cd packages/module-preview && pnpm publish --no-git-checks)
