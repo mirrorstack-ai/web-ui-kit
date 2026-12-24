@@ -549,3 +549,20 @@ describe("AgentSidebarInput model selector", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("AgentSidebarInput price line", () => {
+  it("says once what the prices are per, and that the fee is in them", () => {
+    const unit = "per 1M tokens, fee included";
+    render(
+      <AgentSidebarInput
+        models={[
+          { id: "a", label: "A", detail: "$1/$5", detailUnit: unit },
+          { id: "b", label: "B", detail: "$3/$15", detailUnit: unit },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Model:/ }));
+    expect(screen.getAllByText(unit)).toHaveLength(1);
+    expect(screen.getByRole("listbox", { name: "Model" })).toHaveAccessibleDescription(unit);
+  });
+});

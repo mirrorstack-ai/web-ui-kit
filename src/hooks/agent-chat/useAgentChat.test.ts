@@ -700,11 +700,12 @@ describe("useAgentChat", () => {
 
     await waitFor(() => expect(result.current.models).toBeDefined());
     expect(result.current.models).toEqual([
-      { id: "haiku", label: "Haiku", detail: "$1/$5", disabled: false, disabledHint: undefined },
+      { id: "haiku", label: "Haiku", detail: "$1/$5", detailUnit: "per 1M tokens, fee included", disabled: false, disabledHint: undefined },
       {
         id: "opus",
         label: "Opus",
         detail: "$1.50/$9",
+        detailUnit: "per 1M tokens, fee included",
         disabled: true,
         disabledHint: "Currently unavailable",
       },
