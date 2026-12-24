@@ -8,7 +8,9 @@ export interface ChatTab {
   title: string;
 }
 
-// ---- Wire state (mirrors the agent service's /v1/sidebar-state) ----
+// ---- Persisted state ----
+//
+// Stored in the browser by the host (api-client-shared's sidebar store).
 //
 // These match @mirrorstack-ai/api-client-shared's AgentSidebarTab /
 // AgentSidebarState 1:1 (field names + types) so a host can wire its
@@ -56,7 +58,9 @@ export interface AgentSidebarState {
  *    };
  *
  *  PUTs are full replace, last-write-wins — v1 is a single user's own UI
- *  state, so there is no version field to carry. */
+ *  state, so there is no version field to carry. `put` may write synchronously
+ *  inside; a change is written within the debounce window or when the page is
+ *  left, whichever comes first. */
 export interface AgentTabsPersistence {
   get(): Promise<AgentSidebarState>;
   put(state: AgentSidebarState): Promise<void>;
@@ -333,7 +337,8 @@ export interface UseAgentTabsResult {
  * shows the same strip. Backend-agnostic — the transport is injected
  * (`persistence`, structural; null runs the strip local-only, e.g. in
  * stories). Mutations (select/close/open/reorder tab, sidebar open/close)
- * PUT debounced (trailing, ~1s); the strip refetches on window focus /
+ * PUT debounced (trailing, ~1s), or at once when the page is left (`pagehide`,
+ * or the document turning hidden); the strip refetches on window focus /
  * visibilitychange so concurrent hosts converge — skipped while a local
  * mutation is pending flush so it can't clobber newer local state.
  *
@@ -393,6 +398,31 @@ export function useAgentTabs(
   // can't pre-empt the in-flight hydrate via the shared fetchSeq.
   const hasHydratedRef = useRef(false);
 
+  // The one write: run by the debounce timer, or at once when the page is left.
+  const writeNow = useCallback(() => {
+    timerRef.current = null;
+    const p = persistenceRef.current;
+    const payload = toPersisted(stripRef.current);
+    // Mutations may have circled back to the persisted state (e.g. a
+    // draft opened then closed) — nothing to write.
+    if (!p || samePersisted(payload, lastPersistedRef.current)) {
+      pendingRef.current = false;
+      return;
+    }
+    p.put(payload)
+      .then(() => {
+        lastPersistedRef.current = payload;
+        // A newer mutation may have re-armed the timer mid-flight.
+        if (!timerRef.current) pendingRef.current = false;
+      })
+      .catch((err) => {
+        // Stay pending: the local state is still unsynced, so focus
+        // refetches keep being skipped and can't clobber it with the
+        // stale server state. The next mutation re-PUTs the full state.
+        console.error("agent: sidebar state put failed", err);
+      });
+  }, []);
+
   const schedulePut = useCallback(() => {
     // NEVER persist before the mount GET has settled. A mount-time mutation
     // (the host bridge's setOpen, a route-driven newTab/selectTab) fires
@@ -409,30 +439,8 @@ export function useAgentTabs(
       return;
     pendingRef.current = true;
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      const p = persistenceRef.current;
-      const payload = toPersisted(stripRef.current);
-      // Mutations may have circled back to the persisted state (e.g. a
-      // draft opened then closed) — nothing to write.
-      if (!p || samePersisted(payload, lastPersistedRef.current)) {
-        pendingRef.current = false;
-        return;
-      }
-      p.put(payload)
-        .then(() => {
-          lastPersistedRef.current = payload;
-          // A newer mutation may have re-armed the timer mid-flight.
-          if (!timerRef.current) pendingRef.current = false;
-        })
-        .catch((err) => {
-          // Stay pending: the local state is still unsynced, so focus
-          // refetches keep being skipped and can't clobber it with the
-          // stale server state. The next mutation re-PUTs the full state.
-          console.error("agent: sidebar state put failed", err);
-        });
-    }, debounceMsRef.current);
-  }, []);
+    timerRef.current = setTimeout(writeNow, debounceMsRef.current);
+  }, [writeNow]);
 
   const mutate = useCallback(
     (updater: (s: StripState) => StripState) => {
@@ -538,20 +546,28 @@ export function useAgentTabs(
     };
   }, [enabled, reconcile]);
 
-  // Best-effort flush on unmount so a mutation inside the debounce window
-  // isn't lost on navigation.
-  useEffect(
-    () => () => {
+  // Write a change still inside the debounce window before it can be lost: on
+  // unmount, and when the page is left. A navigation to another origin tears the
+  // page down without unmounting React, so `pagehide` is needed too; "hidden"
+  // covers mobile browsers that skip `pagehide` on an app switch. A timer only
+  // exists once hydrated, so an un-hydrated placeholder is never written.
+  useEffect(() => {
+    const flush = () => {
       if (!timerRef.current) return;
       clearTimeout(timerRef.current);
-      timerRef.current = null;
-      pendingRef.current = false;
-      const payload = toPersisted(stripRef.current);
-      if (samePersisted(payload, lastPersistedRef.current)) return;
-      persistenceRef.current?.put(payload).catch(() => {});
-    },
-    [],
-  );
+      writeNow();
+    };
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHidden);
+      flush();
+    };
+  }, [writeNow]);
 
   const setOpen = useCallback(
     (open: boolean) => mutate((s) => (s.open === open ? s : { ...s, open })),

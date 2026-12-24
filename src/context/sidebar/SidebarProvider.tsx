@@ -19,11 +19,11 @@ function resolveMaxOpenWidth(maxOpenWidth: number | undefined): number {
 
 /** Structural width-persistence surface (docs 12.4 + 13b): the sidebar width
  *  is ONE per-user value shared across EVERY platform host (web-account,
- *  web-applications, future CRM/PM), persisted SERVER-SIDE — never per-origin
+ *  web-applications, future CRM/PM), persisted through a store the host injects — not by the kit's own
  *  localStorage. The kit stays backend-agnostic: a host injects any object
- *  with these methods, typically bound to the shared agent client's
- *  `/v1/sidebar-state` (the same record that carries open/tabs/activeTabId —
- *  this surface owns just the `width` field of that envelope):
+ *  with these methods, typically bound to the host's browser-side sidebar
+ *  state (the same record that carries open/tabs/activeTabId — this surface
+ *  owns just the `width` field of that envelope):
  *
  *    const widthPersistence: SidebarWidthPersistence = {
  *      get: async () => (await getSidebarState(agentApi)).width,
@@ -34,7 +34,7 @@ function resolveMaxOpenWidth(maxOpenWidth: number | undefined): number {
  *  collapse floor); the host is responsible for debouncing the write
  *  (resize-end) and folding `width` into the full sidebar-state PUT. A width
  *  of 0 from `get` means "no saved width — use the host default" (mirrors the
- *  server sentinel), so a fresh user paints at the default until the first
+ *  stored sentinel), so a fresh user paints at the default until the first
  *  drag persists a real width. */
 export interface SidebarWidthPersistence {
   /** Read the persisted per-user width (0 = no saved width / host default). */
@@ -65,7 +65,7 @@ export interface SidebarContextType {
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 /** Namespaced localStorage key for the (now legacy) per-origin sidebar width.
- *  @deprecated Width is now ONE shared per-user server-side value (docs 12.4 +
+ *  @deprecated Width now lives in the injected sidebar record (docs 12.4 +
  *  13b) — inject `widthPersistence` instead. Retained only for the legacy
  *  `persistKey` fallback so pre-migration consumers don't break. */
 export const SIDEBAR_WIDTH_STORAGE_KEY = "ms.agentSidebar.width";
@@ -73,13 +73,13 @@ export const SIDEBAR_WIDTH_STORAGE_KEY = "ms.agentSidebar.width";
 export interface SidebarProviderProps {
   children: ReactNode;
   defaultWidth?: number;
-  /** Injected server-side width persistence (docs 12.4 + 13b). When wired, the
-   *  width is read from / written to this surface (one shared per-user value
+  /** Injected width persistence (docs 12.4 + 13b). When wired, the
+   *  width is read from / written to this surface (one value
    *  across every host) and the legacy `persistKey` localStorage path is
    *  bypassed entirely. Omit it (and `persistKey`) for in-memory-only width
    *  (Storybook, tests, hosts that don't share width). */
   widthPersistence?: SidebarWidthPersistence;
-  /** @deprecated Width moved to shared server-side persistence (docs 12.4 +
+  /** @deprecated Width moved to the injected persistence (docs 12.4 +
    *  13b) — pass `widthPersistence` instead. localStorage is per-origin, so a
    *  width saved here does NOT carry across platform hosts. Honored only when
    *  `widthPersistence` is NOT injected, to keep pre-migration consumers from

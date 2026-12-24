@@ -29,7 +29,7 @@ export interface UseAgentSessionDeps {
    *  internally to add draft-binding — inject a PLAIN client (do NOT wrap
    *  createConversation yourself). */
   chatClient: AgentChatClient;
-  /** Tab-strip persistence — typically the agent service's /v1/sidebar-state.
+  /** Tab-strip persistence — a browser-side store the host injects.
    *  PUTs are full-replace, last-write-wins. */
   persistence: AgentTabsPersistence;
   /** Server-side, ONE-shared-per-user sidebar WIDTH persistence. Passed
