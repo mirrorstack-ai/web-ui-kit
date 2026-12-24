@@ -28,6 +28,9 @@ export interface AgentSidebarInputModel {
   /** Right-aligned secondary text at the end of the row, before the info
    *  icon — e.g. "$3/$15" per-MTok pricing. */
   detail?: string;
+  /** What `detail` is priced in, e.g. "per 1M tokens, fee included". Shown once
+   *  under the list, not on every row (the rows have no room for it). */
+  detailUnit?: string;
 }
 
 export interface AgentSidebarInputProps {
@@ -98,6 +101,7 @@ export function AgentSidebarInput({
   // Controlled if parent wires `onSelectModel`; otherwise the hook owns the
   // selection and `selectedModelId` acts as the initial value (same contract
   // as AgentGreeting's picker).
+  const detailUnit = models?.find((m) => m.detail && m.detailUnit)?.detailUnit;
   const { activeModel, activeModelId, selectModel } = useModelSelection({
     models,
     selectedModelId,
@@ -295,6 +299,7 @@ export function AgentSidebarInput({
                     id={listboxId}
                     role="listbox"
                     aria-label="Model"
+                    aria-describedby={detailUnit ? `${listboxId}-unit` : undefined}
                     tabIndex={-1}
                     aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
                     onKeyDown={handleModelMenuKeyDown}
@@ -370,6 +375,15 @@ export function AgentSidebarInput({
                         </div>
                       );
                     })}
+                    {detailUnit && (
+                      <p
+                        id={`${listboxId}-unit`}
+                        aria-hidden="true"
+                        className="px-2 pt-1 text-right text-[10px] text-inverse-on-surface/60"
+                      >
+                        {detailUnit}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}

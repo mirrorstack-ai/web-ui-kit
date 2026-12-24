@@ -100,6 +100,7 @@ export function AgentGreeting({
   const [notchTabHeight, setNotchTabHeight] = useState(0);
   // Controlled if parent wires `onSelectModel`; otherwise the hook owns the
   // selection and `selectedModelId` acts as the initial value.
+  const detailUnit = models?.find((m) => m.detail && m.detailUnit)?.detailUnit;
   const { activeModel, activeModelId, selectModel } = useModelSelection({
     models,
     selectedModelId,
@@ -322,6 +323,7 @@ export function AgentGreeting({
                     id={listboxId}
                     role="listbox"
                     aria-label="Model"
+                    aria-describedby={detailUnit ? `${listboxId}-unit` : undefined}
                     tabIndex={-1}
                     aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
                     onKeyDown={handleModelMenuKeyDown}
@@ -402,6 +404,15 @@ export function AgentGreeting({
                         </div>
                       );
                     })}
+                    {detailUnit && (
+                      <p
+                        id={`${listboxId}-unit`}
+                        aria-hidden="true"
+                        className="px-2 pt-1 text-right text-[10px] text-on-surface/60"
+                      >
+                        {detailUnit}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}

@@ -5,8 +5,11 @@ import type { AgentSidebarHistoryGroup } from "./types";
 // Milestone-A roster, vendor-grouped (Claude → Gemini → GPT, small →
 // powerful): Claude pair enabled; Gemini/GPT pairs visible but disabled
 // until their adapters ship. detail = $/MTok in/out pricing.
+const detailUnit = "per 1M tokens, fee included";
+
 export const mockAgentModels: AgentSidebarInputModel[] = Object.freeze([
   {
+    detailUnit,
     id: "anthropic.claude-haiku-4-5-20251001-v1:0",
     label: "Claude Haiku 4.5",
     detail: "$1/$5",
