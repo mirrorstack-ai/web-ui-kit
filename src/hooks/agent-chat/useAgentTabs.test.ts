@@ -456,3 +456,63 @@ describe("deriveTabTitles", () => {
     ]);
   });
 });
+
+describe("useAgentTabs: the page is left inside the debounce window", () => {
+  const leave = () => act(async () => void window.dispatchEvent(new Event("pagehide")));
+  const hide = () =>
+    act(async () => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["pagehide", leave],
+    ["visibilitychange to hidden", hide],
+  ])("%s saves the change at once, and only once", async (_name, goAway) => {
+    const { persistence, put } = fakePersistence(state());
+    const { result } = renderHook(() => useAgentTabs(persistence));
+    await flush();
+
+    act(() => result.current.setWidth(512));
+    expect(put).not.toHaveBeenCalled();
+    await goAway();
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledWith(expect.objectContaining({ width: 512 }));
+    await advance(5000);
+    await goAway();
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes nothing when nothing is pending, or before the saved state is read", async () => {
+    const hydrated = fakePersistence(state());
+    renderHook(() => useAgentTabs(hydrated.persistence));
+    await flush();
+    await leave();
+    expect(hydrated.put).not.toHaveBeenCalled();
+
+    const slow = fakePersistence(state());
+    slow.get.mockImplementation(() => new Promise(() => {}));
+    const { result } = renderHook(() => useAgentTabs(slow.persistence));
+    act(() => result.current.setOpen(true));
+    await leave();
+    expect(slow.put).not.toHaveBeenCalled();
+  });
+
+  it("stops listening on unmount", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { persistence } = fakePersistence(state());
+    const { unmount } = renderHook(() => useAgentTabs(persistence));
+    await flush();
+
+    const listener = add.mock.calls.find(([type]) => type === "pagehide")?.[1];
+    unmount();
+
+    expect(listener).toBeDefined();
+    expect(remove).toHaveBeenCalledWith("pagehide", listener);
+  });
+});

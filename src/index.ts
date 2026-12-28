@@ -365,6 +365,7 @@ export {
 export {
   DropZone,
   type DropZoneProps,
+  type DropZoneRejection,
 } from "./components/ui/inputs/drop-zone/DropZone";
 
 // --- ui/media ---

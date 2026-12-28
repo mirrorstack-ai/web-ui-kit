@@ -7,6 +7,12 @@ Notable API additions and breaking changes. For the full commit log, see
 
 ### Added
 
+- **`DropZone` says what it refused** — new optional `onReject(rejections)` with
+  `{ file, reason: "type" | "size" }` per refused file (type `DropZoneRejection`). The zone renders
+  no message itself.
+- **The model picker says what its prices are** — new optional `detailUnit` on
+  `AgentSidebarInputModel`, shown once under the list. `useAgentChat` sets it; default
+  "per 1M tokens, fee included", override with `labels.modelPriceUnit`.
 - **Plan card names what a step acts on** — new optional `targets` on a plan step
   (`AgentPlanStep` on the wire, `AgentSidebarPlanStep` on the card; new type
   `AgentPlanTarget` = `{ type: "app" | "module"; id?; name?; ref?; unavailable? }`).
@@ -17,6 +23,12 @@ Notable API additions and breaking changes. For the full commit log, see
   one that carries `ref`, one that is unavailable). The Approve `aria-label` now reads
   `<approve>: <heading> — <target names>`. A step with an unavailable target shows no Approve.
   A server that sends no `targets` renders as before.
+
+### Fixed
+
+- `ThemeProvider` no longer crashes the page when the browser blocks storage or cookies.
+- `Alert` puts its `action` below the text on narrow screens.
+- `useAgentTabs` writes a pending change on `pagehide` and when the document turns hidden.
 
 ## 0.7.27
 

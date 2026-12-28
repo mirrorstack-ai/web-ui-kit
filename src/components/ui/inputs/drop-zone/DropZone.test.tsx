@@ -39,3 +39,36 @@ describe("DropZone", () => {
     expect(zone.getAttribute("class")).toContain("opacity-50");
   });
 });
+
+describe("DropZone refusals", () => {
+  const png = new File(["ok"], "a.png", { type: "image/png" });
+  const big = new File(["0123456789"], "big.png", { type: "image/png" });
+  const text = new File(["no"], "notes.txt", { type: "text/plain" });
+
+  const pick = (container: HTMLElement, files: File[]) =>
+    fireEvent.change(container.querySelector("input[type='file']") as HTMLInputElement, {
+      target: { files },
+    });
+
+  it("reports each refused file with its reason, and passes the rest on", () => {
+    const onReject = vi.fn();
+    const { container, onFiles } = renderDropZone({ accept: "image/*", maxSize: 5, onReject });
+
+    pick(container, [png, big, text]);
+
+    expect(onReject).toHaveBeenCalledWith([
+      { file: big, reason: "size" },
+      { file: text, reason: "type" },
+    ]);
+    expect(onFiles).toHaveBeenCalledWith([png]);
+  });
+
+  it("does not call onReject when every file is accepted", () => {
+    const onReject = vi.fn();
+    const { container } = renderDropZone({ accept: "image/*", onReject });
+
+    pick(container, [png]);
+
+    expect(onReject).not.toHaveBeenCalled();
+  });
+});

@@ -32,8 +32,8 @@ export interface AlertProps {
   /** Hide the leading icon entirely. Useful when the alert sits inside a
    * dialog or section that already conveys severity. */
   hideIcon?: boolean;
-  /** Optional trailing action (e.g. a Button), vertically centered against the
-   * whole banner. Sits before the dismiss control when both are present. */
+  /** Optional action (e.g. a Button). Below the text on narrow screens; from `sm`
+   * up it trails the text, before the dismiss control when both are present. */
   action?: ReactNode;
   /** When set, renders a trailing reload icon button. Use for an alert that reports a failed
    *  READ, where re-running the fetch is the recovery. */
@@ -84,7 +84,7 @@ export function Alert({
       )}
       role="alert"
     >
-      <div className="flex items-center">
+      <div className={cn("flex", action ? "items-start sm:items-center" : "items-center")}>
         {!hideIcon && (
           <Icon
             name={icon ?? variantIcons[variant]}
@@ -92,11 +92,20 @@ export function Alert({
             className="shrink-0"
           />
         )}
-        <div className={cn("flex-1", !hideIcon && "ml-3")}>
-          {title && <h3 className="text-sm font-medium">{title}</h3>}
-          <div className={cn("text-sm", title && "mt-1.5")}>{children}</div>
+        {/* Text and action stack on a phone, so the button cannot squeeze the
+            text. Reload and dismiss stay on the first line. */}
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3",
+            !hideIcon && "ml-3",
+          )}
+        >
+          <div className="min-w-0 self-stretch sm:flex-1 sm:self-auto">
+            {title && <h3 className="text-sm font-medium">{title}</h3>}
+            <div className={cn("text-sm", title && "mt-1.5")}>{children}</div>
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
         </div>
-        {action && <div className="ml-3 shrink-0">{action}</div>}
         {onReload && (
           <IconButton
             icon="refresh"

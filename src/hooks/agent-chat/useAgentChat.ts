@@ -84,6 +84,8 @@ export interface UseAgentChatLabels {
   history?: Partial<RecencyLabels>;
   /** Hint on a disabled entry in the model picker. */
   modelDisabledHint?: string;
+  /** What the picker's prices mean. Default "per 1M tokens, fee included". */
+  modelPriceUnit?: string;
 }
 
 export interface UseAgentChatOptions {
@@ -184,6 +186,7 @@ const DEFAULT_HISTORY_LABELS: RecencyLabels = {
   earlier: "Earlier",
 };
 const DEFAULT_MODEL_DISABLED_HINT = "Currently unavailable";
+const DEFAULT_MODEL_PRICE_UNIT = "per 1M tokens, fee included";
 
 // $/MTok for the picker's detail column: integers bare ("$1/$5"),
 // fractions at exactly two decimals ("$1.50/$9").
@@ -561,19 +564,23 @@ export function useAgentChat(
 
   const models = useMemo<AgentSidebarInputModel[] | undefined>(
     () =>
-      roster?.items.map((m) => ({
-        id: m.id,
-        label: m.label,
-        detail:
+      roster?.items.map((m) => {
+        const detail =
           Number.isFinite(m.price_in) && Number.isFinite(m.price_out)
             ? `$${formatPrice(m.price_in)}/$${formatPrice(m.price_out)}`
-            : undefined,
-        disabled: !m.enabled,
-        disabledHint: m.enabled
-          ? undefined
-          : (labels?.modelDisabledHint ?? DEFAULT_MODEL_DISABLED_HINT),
-      })),
-    [roster, labels?.modelDisabledHint],
+            : undefined;
+        return {
+          id: m.id,
+          label: m.label,
+          detail,
+          detailUnit: detail && (labels?.modelPriceUnit ?? DEFAULT_MODEL_PRICE_UNIT),
+          disabled: !m.enabled,
+          disabledHint: m.enabled
+            ? undefined
+            : (labels?.modelDisabledHint ?? DEFAULT_MODEL_DISABLED_HINT),
+        };
+      }),
+    [roster, labels?.modelDisabledHint, labels?.modelPriceUnit],
   );
 
   // ---- History (newest first; the server's default first page is the only

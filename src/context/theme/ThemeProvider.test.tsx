@@ -120,3 +120,31 @@ describe("parentDomain (theme cookie sharing)", () => {
     expect(parentDomain("host")).toBeUndefined();
   });
 });
+
+describe("ThemeProvider with blocked storage", () => {
+  const blocked = () => {
+    throw new DOMException("blocked", "SecurityError");
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // Drops the own-property override; the prototype accessor shows again.
+    Reflect.deleteProperty(document, "cookie");
+  });
+
+  it("renders and still switches theme when storage and cookies throw", () => {
+    vi.spyOn(localStorage, "getItem").mockImplementation(blocked);
+    vi.spyOn(localStorage, "setItem").mockImplementation(blocked);
+    Object.defineProperty(document, "cookie", { configurable: true, get: blocked, set: blocked });
+
+    render(
+      <ThemeProvider>
+        <TestConsumer />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("theme")).toHaveTextContent("auto");
+
+    fireEvent.click(screen.getByText("Set Dark"));
+    expect(screen.getByTestId("theme")).toHaveTextContent("dark");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+  });
+});

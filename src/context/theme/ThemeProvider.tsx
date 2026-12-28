@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -61,6 +62,29 @@ function getCookie(): string | null {
   return document.cookie.match(new RegExp(`(?:^|; )${COOKIE_KEY}=(\\w+)`))?.[1] ?? null;
 }
 
+// A browser that blocks storage (blocked site data, sandboxed frame) THROWS on
+// access. The theme then lives in memory only; it must never take the page down.
+function readStored(): string | null {
+  try {
+    return getCookie() ?? localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function persist(theme: Theme) {
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    // Blocked or full. The cookie below is still tried.
+  }
+  try {
+    setCookie(theme);
+  } catch {
+    // Blocked. The theme lasts as long as the page does.
+  }
+}
+
 function getMediaDark() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
@@ -87,21 +111,23 @@ export interface ThemeProviderProps {
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [theme, setThemeState] = useState<Theme>("auto");
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  // The choice for this page, for when storage cannot be read back.
+  const themeRef = useRef<Theme>("auto");
 
   const setTheme = useCallback((next: Theme) => {
+    themeRef.current = next;
     setThemeState(next);
-    localStorage.setItem(STORAGE_KEY, next);
-    setCookie(next);
+    persist(next);
     const resolved = resolve(next);
     setResolvedTheme(resolved);
     applyClass(resolved);
   }, []);
 
   useIsomorphicLayoutEffect(() => {
-    const stored = normalize(getCookie() ?? localStorage.getItem(STORAGE_KEY));
+    const stored = normalize(readStored());
+    themeRef.current = stored;
     setThemeState(stored);
-    localStorage.setItem(STORAGE_KEY, stored);
-    setCookie(stored);
+    persist(stored);
     const resolved = resolve(stored);
     setResolvedTheme(resolved);
     applyClass(resolved);
@@ -110,7 +136,13 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = () => {
-      if (normalize(localStorage.getItem(STORAGE_KEY)) === "auto") {
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem(STORAGE_KEY);
+      } catch {
+        // Blocked: fall through to the in-memory choice.
+      }
+      if (normalize(saved ?? themeRef.current) === "auto") {
         const resolved = mq.matches ? "dark" : "light";
         setResolvedTheme(resolved);
         applyClass(resolved);
